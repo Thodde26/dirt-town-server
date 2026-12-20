@@ -161,6 +161,8 @@ SCHEMA = [
       "Not available yet (docs/re-ledger.md Q5). The game already saves every 5 minutes and as it closes.", lo=0, hi=1440),
     K("asphalt", "enabled", "bool", False, "Workable asphalt patch",
       "Optional in-memory patch (asphalt_patch.cpp). Note: requires the matching paver/asphalt mod and client-side loader/mod support. Keep off for pure vanilla servers."),
+    K("asphalt", "sources", "str", "gravel", "Asphalt source materials",
+      "Materials the screener turns into workable asphalt (comma-separated, e.g. gravel, sand, dirt, moraine). Applied on server restart."),
     K("messages", "enabled", "bool", False, "Auto-messages enabled",
       "Send periodic server announcements to connected dtclient players while hosting."),
     K("messages", "random", "bool", False, "Random order",
@@ -587,9 +589,22 @@ class Supervisor:
         cfg = load_config()
         self.console_cfg = (int(cfg_get(cfg, "server.control_port")), str(cfg_get(cfg, "server.control_password")))
         self._apply_pending_game_settings(cfg)
-        log(f"starting the server ({RUN})")
-        self.proc = subprocess.Popen([RUN], cwd=GAME, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                     stderr=subprocess.STDOUT, start_new_session=True)
+        popen_kw: dict = dict(cwd=GAME, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, start_new_session=True)
+        prio_note = ""
+        if os.name == "nt":
+            # Keep Windows from throttling the headless background server while a game client runs in the foreground.
+            prio_name = os.environ.get("DT_SERVER_PRIORITY", "above_normal").strip().lower()
+            prio_map = {
+                "normal": getattr(subprocess, "NORMAL_PRIORITY_CLASS", 0x00000020),
+                "above_normal": getattr(subprocess, "ABOVE_NORMAL_PRIORITY_CLASS", 0x00008000),
+                "high": getattr(subprocess, "HIGH_PRIORITY_CLASS", 0x00000080),
+            }
+            if prio_name in prio_map and prio_name != "normal":
+                popen_kw["creationflags"] = prio_map[prio_name]
+                prio_note = f" [priority={prio_name}]"
+        log(f"starting the server ({RUN}){prio_note}")
+        self.proc = subprocess.Popen([RUN], **popen_kw)
         self.state = "starting"
         self.started_at = time.time()
         self.next_start_at = None

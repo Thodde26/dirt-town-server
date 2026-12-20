@@ -89,6 +89,7 @@ struct Config {
 
     // [asphalt]: optional in-memory TOML patch (common/asphalt_patch.cpp)
     bool asphaltEnabled = false;
+    std::string asphaltSources = "gravel";
 
     // [messages]: automatic periodic server announcements
     bool autoMsgEnabled = false;

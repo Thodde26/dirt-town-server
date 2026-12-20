@@ -10,9 +10,15 @@
 
 namespace dt::asphalt {
 
+// Sets the comma-separated list of source materials the screener turns into `asphalt`
+// (default: "gravel"). Call before Install().
+void SetSources(std::string_view csv);
+
 // Pure TOML text transform (unit-tested in dt_tests.exe). Returns the patched TOML text when
 // `path` matches a target file and the expected block is present; std::nullopt otherwise.
 std::optional<std::string> PatchTomlText(std::string_view path, std::string_view text);
+std::optional<std::string> PatchTomlText(std::string_view path, std::string_view text,
+                                         std::string_view sourcesCsv);
 
 // Installs the in-memory toml::parse call-site hook in dirttown.exe.
 // Returns true if the signature matched uniquely and at least one call site was hooked.

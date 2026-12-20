@@ -57,7 +57,7 @@ struct MapField {
     unsigned parts;  // what needs it
     Locator locs[3];
 };
-constexpr int kWrittenForBuild = 27184849;
+constexpr int kWrittenForBuild = 27535554;
 
 
 // The walker visibility pass 0x140c8ddb0 reads the machines vector; its offset is taken from the
@@ -90,19 +90,19 @@ constexpr int kPumpCallOffset = 16;
 // The pump opens with mov rsi,rcx ... mov rdx,[rsi+players_begin] ... cmp rdx,[rsi+players_end]
 
 // The game object (G). Offsets read by the game's own code, named by what reads them.
-// Build 27184849. docs/re-ledger.md (Q12) has the table with build 27140130's values.
+// Build 27535554 (updated from 27184849; docs/re-ledger.md Q12 has earlier builds).
 constexpr std::uintptr_t kFirstWalker = 0x14e10;   // u32: machine index of slot 0's walker
 constexpr std::uintptr_t kControlled = 0x152ec;    // i32: the local player's machine
 constexpr std::uintptr_t kControlMode = 0x152f0;   // i32: 2 = on foot
-std::uintptr_t kLocalSlot = 0x153b4;     // i32: the server's own slot (0)
-std::uintptr_t kOwnerSlot = 0x153b8;     // i32[machine]: the player slot that runs it: a
+std::uintptr_t kLocalSlot = 0x15c14;     // i32: the server's own slot (0)
+std::uintptr_t kOwnerSlot = 0x15c18;     // i32[machine]: the player slot that runs it: a
                                                    // walker's player, or who drives a machine
 constexpr std::uintptr_t kStateRecs = 0x153d0;     // 400 bytes per machine; +0xa8 float stowed
-std::uintptr_t kRemote = 0x154d8;        // u8[machine]: run by a remote player (their walker,
+std::uintptr_t kRemote = 0x15d38;        // u8[machine]: run by a remote player (their walker,
                                                    // or a machine they drive; seen with a player joined)
-std::uintptr_t kDriver = 0x15668;        // u8[machine]: slot + 1; stays 0 while a remote
+std::uintptr_t kDriver = 0x15ec8;        // u8[machine]: slot + 1; stays 0 while a remote
                                                    // player drives, so kOwnerSlot + kRemote decide
-std::uintptr_t kPhysics = 0x48c0;        // the physics world the save path passes along
+std::uintptr_t kPhysics = 0x4a40;        // the physics world the save path passes along
 std::uintptr_t kSaveStateSlot = 0x190;   // machine vtable: SaveState(machine, physics, out)
                                                    // writes body 0's double x,y,z then float quat
                                                    // first, as the save does (RE ledger Q12b)
@@ -110,40 +110,40 @@ constexpr std::uintptr_t kMachineName = 0x08;      // machine: std::string class
 std::uintptr_t kMachineStowed = 0xa1;    // machine: u8, stowed (hidden, no collision)
 
 // Ground (the CPU mirror the physics and the site map read; RE ledger Q12c).
-std::uintptr_t kSurface = 0x3850;        // the surface object S inside G
-std::uintptr_t kMaterials = 0x3090;      // vector<Material>, 0x170 bytes each
-std::uintptr_t kMaterialSize = 0x170;
-std::uintptr_t kMatNoGrass = 0x48;       // u8: grass never shows on it
-std::uintptr_t kMatColour = 0x14c;       // float r, g, b: its colour on the site map
-std::uintptr_t kGridW = 0x38ec;          // u32 cells across (x)
-std::uintptr_t kGridH = 0x38f0;          // u32 cells down (z)
-std::uintptr_t kCellM = 0x38fc;          // float metres a cell (0.25)
-std::uintptr_t kOriginX = 0x390c;        // i32 cells
-std::uintptr_t kOriginZ = 0x3910;        // i32 cells
-std::uintptr_t kWaterDepth = 0x39f0;     // float[cell]
-std::uintptr_t kWaterEdits = 0x3a18;     // unordered_map<u32 cell, float> first node
-std::uintptr_t kWaterEditCount = 0x3a20;
-std::uintptr_t kSeaOn = 0x7770;          // u8: the site has a water level
-std::uintptr_t kSeaLevel = 0x7774;       // float m
+std::uintptr_t kSurface = 0x3978;        // the surface object S inside G
+std::uintptr_t kMaterials = 0x31b8;      // vector<Material>, 0x178 bytes each
+std::uintptr_t kMaterialSize = 0x178;
+std::uintptr_t kMatNoGrass = 0x40;       // u8: grass never shows on it
+std::uintptr_t kMatColour = 0x150;       // float r, g, b: its colour on the site map
+std::uintptr_t kGridW = 0x3a14;          // u32 cells across (x)
+std::uintptr_t kGridH = 0x3a18;          // u32 cells down (z)
+std::uintptr_t kCellM = 0x3a24;          // float metres a cell (0.25)
+std::uintptr_t kOriginX = 0x3a34;        // i32 cells
+std::uintptr_t kOriginZ = 0x3a38;        // i32 cells
+std::uintptr_t kWaterDepth = 0x3b58;     // float[cell]
+std::uintptr_t kWaterEdits = 0x3b80;     // unordered_map<u32 cell, float> first node
+std::uintptr_t kWaterEditCount = 0x3b88;
+std::uintptr_t kSeaOn = 0x7960;          // u8: the site has a water level
+std::uintptr_t kSeaLevel = 0x7964;       // float m
 // S, the surface: per-cell base records, a height field, and per 32x32 block a list of slots
 // in a pool of edited cells (FUN_14072fc50 height, FUN_14072fd50 top cell, FUN_14071f470 base).
 std::uintptr_t kSurfW = 0x9c;            // u32 cells across
 std::uintptr_t kSurfBlocksX = 0xa4;      // u32 blocks across
-std::uintptr_t kSurfBase = 0xe8;         // Cell[cell], 0x20 bytes
-std::uintptr_t kSurfHeight = 0x118;      // float[cell]
-std::uintptr_t kSurfEdits = 0x140;       // list of edited base cells: key +0x10, cell +0x20
-std::uintptr_t kSurfSlots = 0x1f8;       // vector<u32>[block]
-std::uintptr_t kSurfPool = 0x230;        // Cell[slot * 1024 + cell in block]
-std::uintptr_t kSurfEditedBlock = 0x708; // u32[block]: base cells edited
-std::uintptr_t kSurfMirrorVer = 0x818;   // u32[block]
-std::uintptr_t kSurfGpuVer = 0x830;      // u32[block]
-std::uintptr_t kSurfWant = 0x878;        // u8[block]: bit 0 asks for a fresh copy
+std::uintptr_t kSurfBase = 0xf0;         // Cell[cell], 0x20 bytes
+std::uintptr_t kSurfHeight = 0x120;      // float[cell]
+std::uintptr_t kSurfEdits = 0x148;       // list of edited base cells: key +0x10, cell +0x20
+std::uintptr_t kSurfSlots = 0x238;       // vector<u32>[block]
+std::uintptr_t kSurfPool = 0x270;        // Cell[slot * 1024 + cell in block]
+std::uintptr_t kSurfEditedBlock = 0x748; // u32[block]: base cells edited
+std::uintptr_t kSurfMirrorVer = 0x858;   // u32[block]
+std::uintptr_t kSurfGpuVer = 0x870;      // u32[block]
+std::uintptr_t kSurfWant = 0x8b8;        // u8[block]: bit 0 asks for a fresh copy
 
 // Trees: vector<Tree> of 0x2e0 bytes; species vector of 0x138 bytes led by a std::string name.
-std::uintptr_t kTrees = 0x10860;
+std::uintptr_t kTrees = 0x10960;
 std::uintptr_t kTreeSize = 0x2e0;
 constexpr std::uintptr_t kTreeCount = 0x16920;     // u64, counts trees added (a change stamp)
-std::uintptr_t kSpecies = 0x10728;
+std::uintptr_t kSpecies = 0x10828;
 std::uintptr_t kSpeciesSize = 0x138;
 constexpr std::uintptr_t kSpeciesHeight = 0x24;    // float m (trees.toml height; +0x20 trunk_radius)
 constexpr std::uintptr_t kSpeciesRootDepth = 0x34; // float m (root_depth)
@@ -171,7 +171,7 @@ std::uintptr_t kTreeBody = 0x2c4;        // u32 Jolt body ID: a static body whil
 // (+0x08); float4 quaternion (+0x10); float half extents x, y, z (+0x20); u32 material (+0x30);
 // i32 variant (+0x34; below 0, a hash of x and z picks one of five); float y (+0x38; NaN: on the
 // ground, at ground + sink + half height, as 0x140cb6cc0 places it); i32 editor op (+0x44).
-std::uintptr_t kRocks = 0x23178;
+std::uintptr_t kRocks = 0x24258;
 constexpr std::uintptr_t kRockSize = 0x60;
 constexpr std::uintptr_t kRockSink = 0x08;
 constexpr std::uintptr_t kRockQuat = 0x10;
@@ -186,7 +186,7 @@ constexpr int kRockVariants = 5;
 // (+0x2c), double x, y, z where it was made (+0x40), u32 variant (+0x70), vector<float4> its own
 // hull points in metres (+0x78; empty: the variant's unit hull scaled by the half sizes, as the
 // shape builder 0x14031a5a0 does; at most 32 points).
-std::uintptr_t kBodies = 0x11938;
+std::uintptr_t kBodies = 0x11b30;
 std::uintptr_t kBodySize = 0x480;
 constexpr std::uintptr_t kBodyHalf = 0x10;
 constexpr std::uintptr_t kBodyVariant = 0x70;
@@ -393,19 +393,37 @@ bool FindMachines(std::string* why) {
     std::uint8_t* fn = CallTarget(call);
     auto head = aob::ParsePattern(kStowHeadSig);
     auto hits = aob::FindAll({fn, 0x40}, *head, 2);
-    if (hits.size() != 1) {
-        *why = "the called function is not the walker visibility pass";
-        return false;
+    if (hits.size() == 1) {
+        std::int32_t endOff, beginOff;
+        std::memcpy(&endOff, hits[0] + 3, 4);
+        std::memcpy(&beginOff, hits[0] + 10, 4);
+        if (endOff == beginOff + 8 && beginOff > 0) {
+            g_machines = std::uintptr_t(beginOff);
+            return true;
+        }
     }
-    std::int32_t endOff, beginOff;
-    std::memcpy(&endOff, hits[0] + 3, 4);
-    std::memcpy(&beginOff, hits[0] + 10, 4);
-    if (endOff != beginOff + 8 || beginOff <= 0) {
-        *why = "the visibility pass does not read a machines vector";
-        return false;
+    // Build 27535554+: GCC interleaves stack-init instructions between loading [rcx+machines_end]
+    // and [rcx+machines_begin]. Scan the prologue for any pair of `mov r64, [rcx+disp32]` loads
+    // whose displacements differ by exactly 8 bytes.
+    std::vector<std::int32_t> disps;
+    for (std::size_t i = 0; i + 7 <= 0x60; ++i) {
+        std::uint8_t b0 = fn[i];
+        if ((b0 == 0x48 || b0 == 0x4C) && fn[i + 1] == 0x8B && (fn[i + 2] & 0xC7) == 0x81) {
+            std::int32_t d = 0;
+            std::memcpy(&d, fn + i + 3, 4);
+            if (d > 0x1000 && d < 0x100000) disps.push_back(d);
+        }
     }
-    g_machines = std::uintptr_t(beginOff);
-    return true;
+    for (std::int32_t a : disps) {
+        for (std::int32_t b : disps) {
+            if (a == b + 8) {
+                g_machines = std::uintptr_t(b);
+                return true;
+            }
+        }
+    }
+    *why = "the called function is not the walker visibility pass";
+    return false;
 }
 
 // The play frame's call into the pump, found from the pump (kPumpSig); null when not exactly one.

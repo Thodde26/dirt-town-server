@@ -106,7 +106,10 @@ void EnsureInit() {
         srv::BansLoad();
         srv::WhitelistLoad();
         srv::PatchesApply();
-        if (c.asphaltEnabled) dt::asphalt::Install();
+        if (c.asphaltEnabled) {
+            dt::asphalt::SetSources(c.asphaltSources);
+            dt::asphalt::Install();
+        }
         std::string netErr;
         if (!srv::NetInit(&netErr)) DT_ERROR("networking unavailable: %s", netErr.c_str());
         srv::QueryStart();

@@ -124,6 +124,7 @@ bool LoadConfig(std::string* error) {
     c.mapGroundCellM = std::clamp(mp.GetFloat("ground_cell_m", c.mapGroundCellM), 0.25, 8.0);
 
     c.asphaltEnabled = doc->Get("asphalt").GetBool("enabled", c.asphaltEnabled);
+    c.asphaltSources = doc->Get("asphalt").GetString("sources", c.asphaltSources);
 
     const auto& msg = doc->Get("messages");
     c.autoMsgEnabled = msg.GetBool("enabled", c.autoMsgEnabled);

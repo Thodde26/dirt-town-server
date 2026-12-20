@@ -126,9 +126,36 @@ void* FindAccessor(const std::vector<std::string>& names, const std::regex& re) 
 }
 
 void GnsDebugOutput(int type, const char* msg) {
-    if (type <= 2) DT_ERROR("gns: %s", msg);
-    else if (type <= 4) DT_WARN("gns: %s", msg);
-    else DT_INFO("gns: %s", msg);
+    if (type <= 2) {
+        DT_ERROR("gns: %s", msg);
+        return;
+    }
+    if (type <= 4) {
+        // Rate-limit GNS's 5ms lock-held performance warnings so transient host CPU spikes don't flood the log.
+        if (msg && std::strstr(msg, "lock held for") != nullptr) {
+            static std::mutex lockWarnMu;
+            static double lastWarnAt = -999.0;
+            static int suppressed = 0;
+            std::lock_guard<std::mutex> lk(lockWarnMu);
+            double now = srv::NowS();
+            if (now - lastWarnAt < 30.0) {
+                ++suppressed;
+                return;
+            }
+            int dropped = suppressed;
+            suppressed = 0;
+            lastWarnAt = now;
+            if (dropped > 0) {
+                DT_WARN("gns: %s (+%d similar lock warnings suppressed in last 30s)", msg, dropped);
+            } else {
+                DT_WARN("gns: %s", msg);
+            }
+            return;
+        }
+        DT_WARN("gns: %s", msg);
+        return;
+    }
+    DT_INFO("gns: %s", msg);
 }
 
 // ---- helpers ----

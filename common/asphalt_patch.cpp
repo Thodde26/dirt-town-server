@@ -73,12 +73,32 @@ light = [0.49, 0.48, 0.46]
 shine = 0.8
 )TOML";
 
-constexpr const char* kScreenerSplits = R"TOML([screen.split.gravel]
-overs = "asphalt"
-fines = "asphalt"
-overs_share = 0.5
+std::string g_sourcesCsv = "gravel";
 
-[screen.split.moraine])TOML";
+std::vector<std::string> ParseSources(std::string_view csv) {
+    std::vector<std::string> out;
+    std::string cur;
+    auto flush = [&]() {
+        if (!cur.empty() && cur != "asphalt") {
+            bool dup = false;
+            for (const auto& existing : out) {
+                if (existing == cur) { dup = true; break; }
+            }
+            if (!dup) out.push_back(cur);
+        }
+        cur.clear();
+    };
+    for (char ch : csv) {
+        if (ch >= 'A' && ch <= 'Z') ch = char(ch - 'A' + 'a');
+        if ((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_') {
+            cur.push_back(ch);
+        } else {
+            flush();
+        }
+    }
+    flush();
+    return out;
+}
 
 // GCC/libstdc++ std::string_view layout on Windows x64: { size_t len; const char* ptr; }
 struct GccStringView {
@@ -131,7 +151,16 @@ void BoostMaterialYield(std::string& out, std::string_view matName,
 
 }  // namespace
 
+void SetSources(std::string_view csv) {
+    g_sourcesCsv.assign(csv.data(), csv.size());
+}
+
 std::optional<std::string> PatchTomlText(std::string_view path, std::string_view text) {
+    return PatchTomlText(path, text, g_sourcesCsv);
+}
+
+std::optional<std::string> PatchTomlText(std::string_view path, std::string_view text,
+                                         std::string_view sourcesCsv) {
     if (EndsWithInsensitive(path, "materials/materials.toml")) {
         std::string out(text);
         // Normalize CRLF -> LF for reliable matching
@@ -155,8 +184,38 @@ std::optional<std::string> PatchTomlText(std::string_view path, std::string_view
     if (EndsWithInsensitive(path, "machines/screener.toml")) {
         std::string out(text);
         bool changed = false;
+        auto sources = ParseSources(sourcesCsv);
+        bool replaceMoraine = false;
+        std::string extraSplits;
+        for (const auto& mat : sources) {
+            if (mat == "moraine") {
+                replaceMoraine = true;
+            } else {
+                extraSplits += "[screen.split." + mat + "]\n";
+                extraSplits += "overs = \"asphalt\"\n";
+                extraSplits += "fines = \"asphalt\"\n";
+                extraSplits += "overs_share = 0.5\n\n";
+            }
+        }
         if (auto p = out.find("[screen.split.moraine]"); p != std::string::npos) {
-            out.replace(p, std::strlen("[screen.split.moraine]"), kScreenerSplits);
+            if (replaceMoraine) {
+                std::size_t end = out.find("\n[", p + 1);
+                if (end == std::string::npos) end = out.size();
+                std::string moraineBlock =
+                    "[screen.split.moraine]\n"
+                    "overs = \"asphalt\"\n"
+                    "fines = \"asphalt\"\n"
+                    "overs_share = 0.5\n";
+                out.replace(p, end - p, extraSplits + moraineBlock);
+                changed = true;
+            } else if (!extraSplits.empty()) {
+                out.insert(p, extraSplits);
+                changed = true;
+            }
+        } else if (!extraSplits.empty()) {
+            if (!out.empty() && out.back() != '\n') out.push_back('\n');
+            out += '\n';
+            out += extraSplits;
             changed = true;
         }
         auto replaceOnce = [&](const char* from, const char* to) {

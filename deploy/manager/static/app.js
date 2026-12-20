@@ -1114,9 +1114,50 @@ function messageListEditor(value, onchange) {
   return box;
 }
 
+const ASPHALT_MATERIAL_OPTIONS = [
+  { id: "gravel",        de: "Kies (gravel)",              en: "Gravel (gravel)" },
+  { id: "sand",          de: "Sand (sand)",                en: "Sand (sand)" },
+  { id: "moraine",       de: "Moräne (moraine)",           en: "Moraine (moraine)" },
+  { id: "dirt",          de: "Erde (dirt)",                en: "Dirt (dirt)" },
+  { id: "clay",          de: "Lehm (clay)",                en: "Clay (clay)" },
+  { id: "topsoil",       de: "Mutterboden (topsoil)",      en: "Topsoil (topsoil)" },
+  { id: "duff",          de: "Waldboden (duff)",           en: "Duff (duff)" },
+  { id: "rock",          de: "Fels / Bruchstein (rock)",   en: "Rock (rock)" },
+  { id: "quartz_gravel", de: "Quarzkies (quartz_gravel)",  en: "Quartz gravel (quartz_gravel)" },
+  { id: "concrete",      de: "Beton (concrete)",           en: "Concrete (concrete)" },
+];
+
+function asphaltSourcesEditor(value, onchange) {
+  const selected = new Set(
+    String(value || "gravel")
+      .split(/[,\s]+/)
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean)
+  );
+  const grid = h("div", { class: "asphalt-grid" });
+  const emit = () => onchange(Array.from(selected).join(", "));
+  for (const opt of ASPHALT_MATERIAL_OPTIONS) {
+    const cb = h("input", {
+      type: "checkbox",
+      checked: selected.has(opt.id),
+      onchange: (e) => {
+        if (e.target.checked) selected.add(opt.id);
+        else selected.delete(opt.id);
+        emit();
+      },
+    });
+    const lbl = h("label", { class: "asphalt-chip" }, cb, " ", lang === "de" ? opt.de : opt.en);
+    grid.append(lbl);
+  }
+  return grid;
+}
+
 function fieldInput(kind, value, onchange, opts = {}) {
   if (opts.id === "messages.list") {
     return messageListEditor(value, onchange);
+  }
+  if (opts.id === "asphalt.sources") {
+    return asphaltSourcesEditor(value, onchange);
   }
   if (kind === "bool") {
     return h("input", { type: "checkbox", checked: !!value, disabled: opts.disabled, onchange: (e) => onchange(e.target.checked) });

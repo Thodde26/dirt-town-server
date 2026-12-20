@@ -58,6 +58,7 @@ using GetConnectionInfo_t = bool (*)(void*, HSteamNetConnection, SteamNetConnect
 using Receive_t = int (*)(void*, HSteamNetConnection, SteamNetworkingMessage_t**, int);
 using Close_t = bool (*)(void*, HSteamNetConnection, int, const char*, bool);
 using SetGlobalCb_t = bool (*)(void*, FnSteamNetConnectionStatusChanged);
+using SetGlobalConfigInt32_t = bool (*)(void*, int, int32);
 using SendToConn_t = EResult (*)(void*, HSteamNetConnection, const void*, uint32, int, int64*);
 using PersonaName_t = const char* (*)(void*);
 using Friends_t = void* (*)();
@@ -70,11 +71,45 @@ GetConnectionInfo_t o_GetConnectionInfo;
 Receive_t o_Receive;
 Close_t o_Close;
 SetGlobalCb_t o_SetGlobalCb;
+SetGlobalConfigInt32_t o_SetGlobalConfig;
 SendToConn_t o_SendToConn;
 PersonaName_t o_PersonaName;
 Friends_t o_Friends;
 GetNextCallback_t o_GetNextCallback;
 FreeLastCallback_t o_FreeLastCallback;
+
+struct ClientNetConfig {
+    bool enabled = true;
+    int sendRateMin = 524288;      // 512 KB/s
+    int sendRateMax = 4194304;     // 4 MB/s
+    int sendBufferSize = 4194304;  // 4 MB
+    int nagleTimeUs = 0;           // immediate send (0 us)
+    int connectTimeoutMs = 10000;
+    int connectedTimeoutMs = 20000;
+};
+ClientNetConfig g_netCfg;
+bool g_netApplied = false;
+
+void ApplyClientNetTuning(void* utils) {
+    if (g_netApplied || !g_netCfg.enabled || !o_SetGlobalConfig || !utils) return;
+    g_netApplied = true;
+    // ESteamNetworkingConfigValue constants (Steamworks / GNS flat API)
+    constexpr int kSendBufferSize = 9;
+    constexpr int kSendRateMin = 10;
+    constexpr int kSendRateMax = 11;
+    constexpr int kNagleTime = 12;
+    constexpr int kTimeoutInitial = 24;
+    constexpr int kTimeoutConnected = 25;
+    if (g_netCfg.sendBufferSize > 0) o_SetGlobalConfig(utils, kSendBufferSize, g_netCfg.sendBufferSize);
+    if (g_netCfg.sendRateMin > 0) o_SetGlobalConfig(utils, kSendRateMin, g_netCfg.sendRateMin);
+    if (g_netCfg.sendRateMax > 0) o_SetGlobalConfig(utils, kSendRateMax, g_netCfg.sendRateMax);
+    if (g_netCfg.nagleTimeUs >= 0) o_SetGlobalConfig(utils, kNagleTime, g_netCfg.nagleTimeUs);
+    if (g_netCfg.connectTimeoutMs > 0) o_SetGlobalConfig(utils, kTimeoutInitial, g_netCfg.connectTimeoutMs);
+    if (g_netCfg.connectedTimeoutMs > 0) o_SetGlobalConfig(utils, kTimeoutConnected, g_netCfg.connectedTimeoutMs);
+    DT_INFO("net: client GNS tuning send_rate=%d..%d B/s send_buf=%d B nagle=%d us timeouts=%d/%d ms",
+            g_netCfg.sendRateMin, g_netCfg.sendRateMax, g_netCfg.sendBufferSize,
+            g_netCfg.nagleTimeUs, g_netCfg.connectTimeoutMs, g_netCfg.connectedTimeoutMs);
+}
 
 // GameRichPresenceJoinRequested_t: what Steam sends when the player accepts a friend's invite.
 // The game reads m_rgchConnect and strips a leading "+connect " (RE ledger Q8).
@@ -362,6 +397,7 @@ bool H_Close(void* self, HSteamNetConnection h, int reason, const char* debug, b
 }
 
 bool H_SetGlobalCb(void* self, FnSteamNetConnectionStatusChanged fn) {
+    if (fn) ApplyClientNetTuning(self);
     g_gameGlobalCb = fn;
     return o_SetGlobalCb(self, fn ? &OnStatus : nullptr);
 }
@@ -454,10 +490,12 @@ void Init() {
     dt::client::ChatConfig chat;
     dt::client::SwitcherConfig switcher;
     bool asphaltEnabled = false;
+    std::string asphaltSources = "gravel";
     std::string err;
     if (auto doc = dt::toml::ParseFile(dir + "dtclient.toml", &err)) {
         g_toastsWanted = doc->Get("ui").GetBool("toasts", true);
         asphaltEnabled = doc->Get("asphalt").GetBool("enabled", false);
+        asphaltSources = doc->Get("asphalt").GetString("sources", "gravel");
         const auto& b = doc->Get("browser");
         browser.enabled = b.GetBool("enabled", true);
         std::string key = b.GetString("key", "F7");
@@ -480,6 +518,15 @@ void Init() {
         } else {
             DT_WARN("[chat] key = \"%s\" is not a key the chat knows; using T", chKey.c_str());
         }
+
+        const auto& net = doc->Get("net");
+        g_netCfg.enabled = net.GetBool("enabled", g_netCfg.enabled);
+        g_netCfg.sendRateMin = int(net.GetInt("send_rate_min", g_netCfg.sendRateMin));
+        g_netCfg.sendRateMax = int(net.GetInt("send_rate_max", g_netCfg.sendRateMax));
+        g_netCfg.sendBufferSize = int(net.GetInt("send_buffer_size", g_netCfg.sendBufferSize));
+        g_netCfg.nagleTimeUs = int(net.GetInt("nagle_time_us", g_netCfg.nagleTimeUs));
+        g_netCfg.connectTimeoutMs = int(net.GetInt("connect_timeout_ms", g_netCfg.connectTimeoutMs));
+        g_netCfg.connectedTimeoutMs = int(net.GetInt("connected_timeout_ms", g_netCfg.connectedTimeoutMs));
 
         const auto& sw = doc->Get("switcher");
         switcher.enabled = sw.GetBool("enabled", true);
@@ -516,6 +563,7 @@ void Init() {
     }
     o_ConnectByIP = reinterpret_cast<ConnectByIP_t>(GetProcAddress(steam, "SteamAPI_ISteamNetworkingSockets_ConnectByIPAddress"));
     o_SendToConn = reinterpret_cast<SendToConn_t>(GetProcAddress(steam, "SteamAPI_ISteamNetworkingSockets_SendMessageToConnection"));
+    o_SetGlobalConfig = reinterpret_cast<SetGlobalConfigInt32_t>(GetProcAddress(steam, "SteamAPI_ISteamNetworkingUtils_SetGlobalConfigValueInt32"));
     o_PersonaName = reinterpret_cast<PersonaName_t>(GetProcAddress(steam, "SteamAPI_ISteamFriends_GetPersonaName"));
     o_Friends = reinterpret_cast<Friends_t>(GetProcAddress(steam, "SteamAPI_SteamFriends_v017"));
     if (!o_ConnectByIP || !o_SendToConn) {
@@ -546,6 +594,7 @@ void Init() {
     DT_INFO("ready: dtserver IDs dial by address, other dials go to Steam");
     InstallCrewPatch();
     if (asphaltEnabled) {
+        dt::asphalt::SetSources(asphaltSources);
         dt::asphalt::Install();
     }
 
